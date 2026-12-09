@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Vinyl manager.</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="./vinyl-icon-192.png?v=2">
+    <link rel="icon" type="image/png" sizes="512x512" href="./vinyl-icon-512.png?v=2">
+    <link rel="apple-touch-icon" href="./vinyl-icon-192.png?v=2">
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #f4efe5;
+        color: #292724;
+        font: 15px system-ui,sans-serif;
+      }
+
+      header,main {
+        max-width: 1000px;
+        margin: auto;
+        padding: 24px;
+      }
+
+      header {
+        border-bottom: 1px solid #c9bfb0;
+      }
+
+      h1 {
+        font:  bold 42px Georgia;
+        margin: 0;
+      }
+
+      h2,h3 {
+        font-family: Georgia;
+      }
+
+      small,.muted {
+        color: #70675d;
+      }
+
+      nav,.toolbar,.actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      nav {
+        margin-top: 22px;
+      }
+
+      button,input,select {
+        font: inherit;
+        border: 1px solid #bcb1a2;
+        border-radius: 6px;
+        padding: 10px;
+        background: #fffaf1;
+        color: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      button.active,.primary {
+        background: #713d3d;
+        color: white;
+        border-color: #713d3d;
+      }
+
+      button:hover {
+        filter: brightness(.94);
+      }
+
+      .toolbar {
+        margin-bottom: 20px;
+      }
+
+      .toolbar input {
+        flex: 1;
+        min-width: 120px;
+      }
+
+      .record {
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        background: #fffcf5;
+        border: 1px solid #d9cfc0;
+        border-radius: 9px;
+        padding: 18px;
+        margin-bottom: 12px;
+      }
+
+      .art {
+        width: 156px;
+        height: 112px;
+        position: relative;
+        flex-shrink: 0;
+      }
+
+      .disc {
+        position: absolute;
+        width: 112px;
+        height: 112px;
+        right: 0;
+        border-radius: 50%;
+        background: repeating-radial-gradient(circle,#171717 0 2px,#292929 3px 4px);
+        display: grid;
+        place-items: center;
+      }
+
+      .disc:after {
+        content: '';
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        background: radial-gradient(circle,#eee 0 3px,#854a43 4px 100%);
+      }
+
+      .cover {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 112px;
+        height: 112px;
+        object-fit: cover;
+        background: #c9b8a0;
+        box-shadow: 3px 2px 6px #0004;
+        display: grid;
+        place-items: center;
+        font-size: 32px;
+      }
+
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .info h3 {
+        margin: 0;
+        font-size: 22px;
+        overflow-wrap: anywhere;
+      }
+
+      .priority {
+        font-size: 12px;
+        letter-spacing: 1px;
+        color: #713d3d;
+        font-weight: bold;
+      }
+
+      .actions {
+        margin-top: 10px;
+      }
+
+      .actions button,.actions a {
+        font-size: 12px;
+      }
+
+      a {
+        color: #713d3d;
+      }
+
+      dialog {
+        border: 1px solid #bcb1a2;
+        border-radius: 12px;
+        background: #f4efe5;
+        color: inherit;
+        width: min(520px,94vw);
+        max-height: 90vh;
+        overflow: auto;
+      }
+
+      dialog::backdrop {
+        background: #0007;
+      }
+
+      label {
+        display: grid;
+        gap: 5px;
+        margin: 12px 0;
+      }
+
+      .pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+
+      .panel {
+        padding: 18px;
+        background: #fffcf5;
+        border: 1px solid #d9cfc0;
+        border-radius: 8px;
+        margin-bottom: 12px;
+      }
+
+      .empty {
+        text-align: center;
+        padding: 45px;
+        color: #70675d;
+      }
+
+      @media(max-width:550px) {
+        header,main {
+          padding: 16px;
+        }
+        .record {
+          gap: 12px;
+          padding: 12px;
+          align-items: flex-start;
+        }
+        .art {
+          width: 104px;
+          height: 76px;
+        }
+        .disc,.cover {
+          width: 76px;
+          height: 76px;
+        }
+        .info h3 {
+          font-size: 18px;
+        }
+        .actions {
+          gap: 5px;
+        }
+        .actions button {
+          padding: 7px;
+        }
+        .pair {
+          gap: 8px;
+        }
+      }
+
+      /* Compact, stable record editor. Keep vertical access on short screens. */
+      html {
+        overflow-x: hidden;
+      }
+
+      body:has(#editor[open]) {
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+
+      #editor {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: min(520px, calc(100% - 24px));
+        max-width: calc(100% - 24px);
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        padding: 16px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+      }
+
+      #form {
+        display: grid;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      #form h2 {
+        margin: 0 0 4px;
+        font-size: 23px;
+      }
+
+      #form label {
+        margin: 0;
+        min-width: 0;
+        gap: 3px;
+        font-size: 12px;
+        line-height: 1.2;
+      }
+
+      #form input, #form select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 34px;
+        padding: 5px 8px;
+        font-size: 16px;
+      }
+
+      #form input[type="file"] {
+        overflow: hidden;
+        font-size: 12px;
+      }
+
+      #form input[type="file"]::file-selector-button {
+        max-width: 48%;
+        font: inherit;
+      }
+
+      #form .actions {
+        margin-top: 3px;
+      }
+
+      #form .actions button {
+        flex: 1;
+        padding: 9px;
+        font-size: 14px;
+      }
+
+      @media (max-width: 550px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 4px;
+          margin-top: 16px;
+        }
+        nav button {
+          min-width: 0;
+          padding: 9px 2px;
+          font-size: clamp(9px, 2.65vw, 13px);
+          white-space: nowrap;
+        }
+        .nav-count {
+          display: none;
+        }
+        #editor {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <small>THE PERSONAL RECORD SHOP</small>
+      <h1>Vinyl manager<span style="color:#713d3d">.</span></h1>
+      <div class="muted">Good music. Good company. On vinyl.</div>
+      <nav id="nav"></nav>
+    </header>
+    <main id="main"></main>
+    <dialog id="editor">
+      <form id="form">
+        <h2 id="formTitle">Add record</h2>
+        <label>Artist<input name="artist" required></label>
+        <label>Record title<input name="title" required></label>
+        <label>Edition / pressing (optional)<input name="edition"></label>
+        <label>Cover photo<input name="photo" type="file" accept="image/*"></label>
+        <div class="pair status-pair">
+        <label>Status<select name="status"><option value="wishlist">Wishlist</option><option value="owned">Owned</option></select></label>
+        <label>Priority<select name="priority"><option value="3">III — High</option><option value="2">II — Medium</option><option value="1">I — Low</option></select></label>
+        </div>
+        <div class="pair">
+          <label>Preferred min (€)<input name="min" type="number" min="0" step="0.01"></label>
+          <label>Preferred max (€)<input name="max" type="number" min="0" step="0.01"></label>
+        </div>
+        <label>Price found online (€)<input name="price" type="number" min="0" step="0.01"></label>
+        <label>Price source URL<input name="source" type="url"></label>
+        <label>Notes<input name="notes"></label>
+        <div class="actions">
+          <button class="primary">Save record</button>
+          <button type="button" onclick="editor.close()">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <input id="restore" type="file" accept=".json,application/json" hidden>
+
+    <script>
+      const $ = s => document.querySelector(s), main = $('#main'), editor = $('#editor'), form = $('#form');
+      let db, records = [], stores = [], tab = 'wishlist', sort = 'priority', search = '', editing = null;
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const money = n => n == null ? '—' : '€' + Number(n).toFixed(2);
+      const safe = u => {
+          try {
+              let x = new URL(u);
+              return ['https:', 'http:'].includes(x.protocol) ? x.href : '';
+          }
+          catch {
+              return '';
+          }
+      };
+      const id = () => crypto.randomUUID();
+      function openDB() {
+          return new Promise((resolve, reject) => {
+              let r = indexedDB.open('side-a-library', 1);
+              r.onupgradeneeded = () => r.result.createObjectStore('data');
+              r.onsuccess = () => resolve(r.result);
+              r.onerror = () => reject(r.error);
+          });
+      }
+      function load() {
+          return new Promise((resolve, reject) => {
+              let r = db.transaction('data').objectStore('data').get('library');
+              r.onsuccess = () => resolve(r.result);
+              r.onerror = () => reject(r.error);
+          });
+      }
+      function save() {
+          return new Promise((resolve, reject) => {
+              let t = db.transaction('data', 'readwrite');
+              t.objectStore('data').put({ records, stores }, 'library');
+              t.oncomplete = resolve;
+              t.onerror = () => reject(t.error);
+              t.onabort = () => reject(t.error);
+          });
+      }
+      async function commit() {
+          try {
+              await save();
+              render();
+          }
+          catch (e) {
+              alert('Could not save: ' + e.message);
+          }
+      }
+      function render() {
+          $('#nav').innerHTML = [['wishlist', 'Wishlist'], ['owned', 'My Collection'], ['stores', 'Record Stores'], ['settings', 'Settings']].map(([k, v]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${v}${k === 'wishlist' || k === 'owned' ? ` <span class="nav-count">${records.filter(r => r.status === k).length}</span>` : ''}</button>`).join('');
+          if (tab === 'settings') {
+              main.innerHTML = `<h2>Settings</h2><div class="panel"><h3>Back up your library</h3><p>Export all records, cover photos and stores as a JSON file.</p><button onclick="backup()">Export backup</button> <button onclick="$('#restore').click()">Restore backup</button><p class="muted">Data stays in this browser. Export regularly; clearing site data can erase your library.</p></div>`;
+              return;
+          }
+          if (tab === 'stores') {
+              main.innerHTML = `<div class="toolbar"><h2>Cyprus record stores</h2><button class="primary" onclick="addStore()">+ Add store</button></div><div class="panel"><p>Find local shops and check their current stock directly.</p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/vinyl+record+stores+Cyprus/">Explore Cyprus record stores on Maps</a></div>` + stores.map((s, i) => `<div class="panel"><h3>${esc(s.name)}</h3><p>${esc(s.location)} · ${esc(s.contact)}</p><p>${esc(s.stock)}</p>${safe(s.website) ? `<a href="${esc(safe(s.website))}" target="_blank" rel="noopener">Website / stock</a> · ` : ''}<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name + ' ' + s.location + ' Cyprus')}">Map</a><div class="actions"><button onclick="addStore(${i})">Edit</button><button onclick="removeStore(${i})">Delete</button></div></div>`).join('');
+              return;
+          }
+          main.innerHTML = `<div class="toolbar"><input id="search" placeholder="Search artist or title" value="${esc(search)}"><select id="sort"><option value="priority">Highest priority</option><optgroup label="Artist"><option value="artist">Artist A–Z</option><option value="artist-desc">Artist Z–A</option></optgroup><optgroup label="Title"><option value="title">Title A–Z</option><option value="title-desc">Title Z–A</option></optgroup><option value="cheap">Cheapest first</option><option value="expensive">Most expensive first</option></select><button class="primary" onclick="edit()">+ Add record</button></div><div id="list"></div>`;
+          $('#sort').value = sort;
+          $('#sort').onchange = e => {
+              sort = e.target.value;
+              list();
+          };
+          $('#search').oninput = e => {
+              search = e.target.value;
+              list();
+          };
+          list();
+      }
+      function go(t) {
+          tab = t;
+          search = '';
+          render();
+      }
+      function estimate(r) {
+          return r.price ?? (r.min != null && r.max != null ? (r.min + r.max) / 2 : r.min ?? r.max ?? null);
+      }
+      function list() {
+          let rows = records.filter(r => r.status === tab && [r.artist, r.title, r.edition].join(' ').toLowerCase().includes(search.toLowerCase()));
+          rows.sort((a, b) => {
+              if (['artist', 'artist-desc', 'title', 'title-desc'].includes(sort)) {
+                  const field = sort.split('-')[0];
+                  const direction = sort.endsWith('-desc') ? -1 : 1;
+                  return direction * a[field].localeCompare(b[field], undefined, { sensitivity: 'base' });
+              }
+              if (sort === 'priority')
+                  return b.priority - a.priority;
+              let x = estimate(a), y = estimate(b);
+              return x == null ? (y == null ? 0 : 1) : y == null ? -1 : sort === 'cheap' ? x - y : y - x;
+          });
+          $('#list').innerHTML = rows.map(r => {
+              let q = encodeURIComponent(r.artist + ' ' + r.title + ' ' + (r.edition || '') + ' vinyl LP');
+              let key = esc(r.id);
+              return `<article class="record"><div class="art"><div class="disc"></div>${r.photo && /^data:image\/(jpeg|png|webp);base64,/.test(r.photo) ? `<img class="cover" src="${esc(r.photo)}" alt="Album cover">` : '<div class="cover">♫</div>'}</div><div class="info"><small>${esc(r.artist)}</small><h3>${esc(r.title)}</h3><small>${esc(r.edition)}</small><div class="priority">${['', 'I · LOW', 'II · MEDIUM', 'III · HIGH'][r.priority]}</div><p>Preferred: ${money(r.min)} – ${money(r.max)}<br>Online price: ${money(r.price)} ${safe(r.source) ? `<a href="${esc(safe(r.source))}" target="_blank" rel="noopener">Source</a>` : ''}</p><small>${esc(r.notes)}</small><div class="actions"><a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">Search prices</a><a target="_blank" rel="noopener" href="https://www.discogs.com/search/?q=${q}&type=release">Discogs</a><button data-id="${key}" onclick="edit(this.dataset.id)">Edit</button><button data-id="${key}" onclick="move(this.dataset.id)">${tab === 'owned' ? 'Wishlist' : 'Mark owned'}</button><button data-id="${key}" onclick="removeRecord(this.dataset.id)">Delete</button></div></div></article>`;
+          }).join('') || '<div class="empty">No records here yet. Add something worth spinning.</div>';
+      }
+      function edit(key) {
+          editing = records.find(r => r.id === key) || null;
+          form.reset();
+          $('#formTitle').textContent = editing ? 'Edit record' : 'Add record';
+          form.elements.status.value = tab === 'owned' ? 'owned' : 'wishlist';
+          if (editing)
+              for (let k of ['artist', 'title', 'edition', 'status', 'priority', 'min', 'max', 'price', 'source', 'notes'])
+                  form.elements[k].value = editing[k] ?? '';
+          editor.showModal();
+          editor.scrollTop = 0;
+      }
+      async function photoData(file) {
+          let bitmap = await createImageBitmap(file);
+          let c = document.createElement('canvas');
+          c.width = c.height = 500;
+          let size = Math.min(bitmap.width, bitmap.height);
+          c.getContext('2d').drawImage(bitmap, (bitmap.width - size) / 2, (bitmap.height - size) / 2, size, size, 0, 0, 500, 500);
+          bitmap.close();
+          return c.toDataURL('image/jpeg', .85);
+      }
+      form.onsubmit = async (e) => {
+          e.preventDefault();
+          let d = Object.fromEntries(new FormData(form));
+          for (let k of ['min', 'max', 'price'])
+              d[k] = d[k] === '' ? null : Number(d[k]);
+          if (d.min != null && d.max != null && d.min > d.max)
+              return alert('Minimum cannot exceed maximum.');
+          try {
+              d.photo = d.photo.size ? await photoData(d.photo) : editing?.photo || '';
+              d.priority = Number(d.priority);
+              d.id = editing?.id || id();
+              d.artist = d.artist.trim();
+              d.title = d.title.trim();
+              if (!d.artist || !d.title)
+                  return alert('Enter artist and title.');
+              records = records.filter(r => r.id !== d.id).concat(d);
+              await save();
+              editor.close();
+              tab = d.status;
+              render();
+          }
+          catch (e) {
+              alert(e.message);
+          }
+      };
+      function move(key) {
+          let r = records.find(r => r.id === key);
+          r.status = r.status === 'owned' ? 'wishlist' : 'owned';
+          commit();
+      }
+      function removeRecord(key) {
+          if (confirm('Delete this record?')) {
+              records = records.filter(r => r.id !== key);
+              commit();
+          }
+      }
+      function addStore(i) {
+          let s = stores[i] || {}, name = prompt('Store name', s.name || '');
+          if (!name)
+              return;
+          let next = { name };
+          for (let [k, label] of [['location', 'Address / city'], ['contact', 'Phone / email'], ['website', 'Website URL'], ['stock', 'Stock notes']]) {
+              let v = prompt(label, s[k] || '');
+              if (v === null)
+                  return;
+              next[k] = v;
+          }
+          if (i == null)
+              stores.push(next);
+          else
+              stores[i] = next;
+          commit();
+      }
+      function removeStore(i) {
+          if (confirm('Delete store?')) {
+              stores.splice(i, 1);
+              commit();
+          }
+      }
+      function backup() {
+          let a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, records, stores }, null, 2)], { type: 'application/json' }));
+          a.download = 'vinyl-manager-' + new Date().toISOString().slice(0, 10) + '.json';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      $('#restore').onchange = async (e) => {
+          try {
+              let d = JSON.parse(await e.target.files[0].text());
+              if (d.version !== 1 || !Array.isArray(d.records) || !Array.isArray(d.stores) || !d.records.every(r => typeof r.artist === 'string' && typeof r.title === 'string' && ['wishlist', 'owned'].includes(r.status) && [1, 2, 3].includes(r.priority)) || !d.stores.every(s => typeof s.name === 'string'))
+                  throw Error('Invalid backup format');
+              if (confirm('Replace your current library and stores with this backup?')) {
+                  records = d.records.map(r => ({ ...r, id: id() }));
+                  stores = d.stores;
+                  await commit();
+              }
+          }
+          catch (err) {
+              alert(err.message);
+          }
+          finally {
+              e.target.value = '';
+          }
+      };
+      (async () => {
+          try {
+              db = await openDB();
+              let d = await load();
+              records = d?.records || [];
+              stores = d?.stores || [];
+              render();
+          }
+          catch (e) {
+              main.textContent = 'Storage unavailable: ' + e.message;
+          }
+      })();
+    </script>
+  </body>
+</html>
